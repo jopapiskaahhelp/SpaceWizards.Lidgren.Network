@@ -77,7 +77,9 @@ namespace Lidgren.Network
 			{
 				// no latency simulation
 				// LogVerbose("Sending packet " + numBytes + " bytes");
-				bool wasSent = ActuallySendPacket(m_sendBuffer, numBytes, target, out connectionReset);
+				bool wasSent = m_configuration.m_sendBackpressure
+					? SendOrQueuePacket(numBytes, target, out connectionReset)
+					: ActuallySendPacket(m_sendBuffer, numBytes, target, out connectionReset);
 				// TODO: handle wasSent == false?
 
 				if (m_configuration.m_duplicates > 0.0f && m_latencyRandom.NextDouble() < m_configuration.m_duplicates)
@@ -201,7 +203,8 @@ namespace Lidgren.Network
 				if (sx.SocketErrorCode == SocketError.WouldBlock)
 				{
 					// send buffer full?
-					LogWarning("Socket threw exception; would block - send buffer full? Increase in NetPeerConfiguration");
+					if (!m_configuration.m_sendBackpressure)
+						LogWarning("Socket threw exception; would block - send buffer full? Increase in NetPeerConfiguration");
 					return false;
 				}
 				if (sx.SocketErrorCode == SocketError.ConnectionReset)

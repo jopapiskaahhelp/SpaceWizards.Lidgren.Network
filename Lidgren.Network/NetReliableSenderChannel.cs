@@ -41,7 +41,14 @@ namespace Lidgren.Network
 
 		internal override int GetAllowedSends()
 		{
-			int retval = m_windowSize - ((m_sendStart + NetConstants.NumSequenceNumbers) - m_windowStart) % NetConstants.NumSequenceNumbers;
+			int inFlight = ((m_sendStart + NetConstants.NumSequenceNumbers) - m_windowStart) % NetConstants.NumSequenceNumbers;
+			int window = m_windowSize;
+			float scale = m_connection.m_peer.CongestionScale;
+			if (scale < 1f)
+				window = Math.Max(1, (int)(m_windowSize * scale));
+			int retval = window - inFlight;
+			if (retval < 0)
+				retval = 0;
 			NetException.Assert(retval >= 0 && retval <= m_windowSize);
 			return retval;
 		}
@@ -186,6 +193,8 @@ namespace Lidgren.Network
 				//m_connection.m_peer.LogDebug("Received late/dupe ack for #" + seqNr);
 				return; // late/duplicate ack
 			}
+
+			m_connection.m_peer.OnBackpressureAck();
 
 			if (relate == 0)
 			{

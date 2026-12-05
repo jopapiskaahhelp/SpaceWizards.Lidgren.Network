@@ -364,6 +364,9 @@ namespace Lidgren.Network
 
 				SendDelayedPackets();
 
+				if (m_configuration.m_sendBackpressure)
+					FlushBackpressureQueue(now);
+
 				// update m_executeFlushSendQueue
 				if (m_configuration.m_autoFlushSendQueue && m_needFlushSendQueue == true)
 				{

@@ -78,6 +78,9 @@ namespace Lidgren.Network
 		internal int m_port;
 		internal int m_receiveBufferSize;
 		internal int m_sendBufferSize;
+		internal bool m_sendBackpressure;
+		internal int m_sendQueueMaxBytes;
+		internal float m_sendQueueMaxAge;
 		internal int m_maximumPacketsPerHeartbeat;
 		internal int m_maximumBytesPerHeartbeat;
 		internal float m_resendHandshakeInterval;
@@ -128,6 +131,9 @@ namespace Lidgren.Network
 			m_port = 0;
 			m_receiveBufferSize = 131071;
 			m_sendBufferSize = 131071;
+			m_sendBackpressure = false;
+			m_sendQueueMaxBytes = 64 * 1024;
+			m_sendQueueMaxAge = 0.05f;
 			m_maximumPacketsPerHeartbeat = 1024;
 			m_maximumBytesPerHeartbeat = 4 * 1024 * 1024;
 			m_acceptIncomingConnections = false;
@@ -164,6 +170,56 @@ namespace Lidgren.Network
 			m_duplicates = 0.0f;
 
 			m_isLocked = false;
+		}
+
+		/// <summary>
+		/// Gets or sets whether packets that cannot be handed to a full socket send buffer are queued and retried
+		/// instead of being dropped, and whether the reliable send window shrinks while the socket is congested.
+		/// Cannot be changed once NetPeer is initialized.
+		/// </summary>
+		public bool SendBackpressure
+		{
+			get { return m_sendBackpressure; }
+			set
+			{
+				if (m_isLocked)
+					throw new NetException(c_isLockedMessage);
+				m_sendBackpressure = value;
+			}
+		}
+
+		/// <summary>
+		/// Gets or sets the maximum amount of bytes the backpressure send queue may hold.
+		/// Cannot be changed once NetPeer is initialized.
+		/// </summary>
+		public int SendQueueMaxBytes
+		{
+			get { return m_sendQueueMaxBytes; }
+			set
+			{
+				if (m_isLocked)
+					throw new NetException(c_isLockedMessage);
+				if (value < 1)
+					throw new NetException("SendQueueMaxBytes must be at least 1");
+				m_sendQueueMaxBytes = value;
+			}
+		}
+
+		/// <summary>
+		/// Gets or sets how many seconds a packet may wait in the backpressure send queue before it is dropped.
+		/// Cannot be changed once NetPeer is initialized.
+		/// </summary>
+		public float SendQueueMaxAge
+		{
+			get { return m_sendQueueMaxAge; }
+			set
+			{
+				if (m_isLocked)
+					throw new NetException(c_isLockedMessage);
+				if (value <= 0f)
+					throw new NetException("SendQueueMaxAge must be greater than 0");
+				m_sendQueueMaxAge = value;
+			}
 		}
 
 		internal void Lock()
